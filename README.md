@@ -22,12 +22,12 @@
 - [三、国内网络优化（必读）](#三国内网络优化必读)
 - [四、基础配置](#四基础配置)
 - [五、QQ Bot 集成](#五qq-bot-集成)
-- [六、Cron 定时任务](#六cron-定时任务)
-- [七、技能系统（Skills）](#七技能系统skills)
-- [八、升级与维护](#八升级与维护)
-- [九、常用命令速查](#九常用命令速查)
-- [十、踩坑记录](#十踩坑记录)
-- [十一、进阶玩法](#十一进阶玩法)
+- [七、Cron 定时任务](#七cron-定时任务)
+- [八、技能系统（Skills）](#八技能系统skills)
+- [九、升级与维护](#九升级与维护)
+- [十、常用命令速查](#十常用命令速查)
+- [十一、踩坑记录](#十一踩坑记录)
+- [十二、进阶玩法](#十二进阶玩法)
 
 ---
 
@@ -275,11 +275,174 @@ hermes gateway run
 
 ---
 
-## 六、Cron 定时任务
+## 六、其他主流平台接入
+
+除了 QQ Bot，Hermes 还支持飞书、微信、钉钉、企业微信等国内主流平台。每个平台的接入方式都通过 Gateway 统一管理。
+
+### 6.1 飞书 (Feishu/Lark)
+
+飞书是字节跳动旗下的企业协作平台，在国内使用广泛。
+
+**前置依赖：**
+
+```bash
+pip install lark-oapi
+```
+
+**配置步骤：**
+
+1. 打开 [飞书开放平台](https://open.feishu.cn/) → 创建企业自建应用
+2. 获取 `App ID` 和 `App Secret`
+3. 在应用权限中开启「获取用户信息」「接收群消息」等权限
+4. 配置事件订阅 → 添加 `im.message.receive_v1` 事件
+5. 发布应用
+
+**config.yaml 配置：**
+
+```yaml
+feishu:
+  app_id: "你的App ID"          # 或 FEISHU_APP_ID 环境变量
+  app_secret: "你的App Secret"  # 或 FEISHU_APP_SECRET 环境变量
+  allowed_users: []             # 允许的用户列表（可选）
+```
+
+**启动：**
+
+```bash
+hermes gateway run
+```
+
+飞书 Bot 启动后会通过 WebSocket 长连接接收消息，无需公网 IP。
+
+### 6.2 钉钉 (DingTalk)
+
+钉钉是阿里巴巴旗下的企业通信平台，Hermes 支持通过 Stream 模式接入。
+
+**前置依赖：**
+
+```bash
+pip install dingtalk-stream
+```
+
+**配置步骤：**
+
+1. 打开 [钉钉开放平台](https://open.dingtalk.com/) → 创建应用
+2. 获取 `Client ID`（原 AppKey）和 `Client Secret`（原 AppSecret）
+3. 在应用功能中添加「机器人」
+4. 配置消息接收模式为 Stream 模式
+
+**环境变量：**
+
+```bash
+# .env
+DINGTALK_CLIENT_ID=你的ClientID
+DINGTALK_CLIENT_SECRET=你的ClientSecret
+```
+
+**config.yaml 配置：**
+
+```yaml
+dingtalk:
+  client_id: "你的ClientID"      # 或 DINGTALK_CLIENT_ID 环境变量
+  client_secret: "你的Secret"   # 或 DINGTALK_CLIENT_SECRET 环境变量
+```
+
+**启动：**
+
+```bash
+hermes gateway run
+```
+
+钉钉 Stream 模式基于 WebSocket 长连接，无需暴露公网端口。
+
+### 6.3 微信个人号 (WeChat)
+
+Hermes 支持通过微信 iLink 协议接入个人微信号。注意：这是个人微信协议，非公众号。
+
+**说明：**
+
+微信个人号接入需要获取 `token` 和 `base_url`，通常通过扫码登录获取。这是 Hermes 内置的微信协议实现，不需要额外依赖。
+
+**配置方式：**
+
+在 Hermes 中运行扫码登录流程：
+
+```bash
+# 启动 Gateway 后，通过扫码绑定微信账号
+# 具体操作：在 Hermes 对话中输入 /login weixin
+```
+
+**config.yaml 配置：**
+
+```yaml
+weixin:
+  account_id: "你的微信账号ID"   # 扫码后自动生成
+```
+
+微信接入后，你可以直接在微信里跟 Hermes 对话，就像跟好友聊天一样。
+
+### 6.4 企业微信 (WeCom)
+
+企业微信是腾讯的企业协作平台，Hermes 支持通过企业微信 Bot 接收消息。
+
+**配置步骤：**
+
+1. 打开 [企业微信管理后台](https://work.weixin.qq.com/) → 应用管理 → 创建应用
+2. 获取 `Agent ID` 和 `Secret`
+3. 配置企业微信 Bot 的回调 URL
+
+**环境变量：**
+
+```bash
+# .env
+WECOM_BOT_ID=你的BotID
+WECOM_SECRET=你的Secret
+```
+
+**config.yaml 配置：**
+
+```yaml
+wecom:
+  bot_id: "你的BotID"     # 或 WECOM_BOT_ID 环境变量
+  secret: "你的Secret"    # 或 WECOM_SECRET 环境变量
+```
+
+### 6.5 Telegram & Discord（国外平台）
+
+虽然本指南主要面向国内用户，但这两个平台也值得一提：
+
+| 平台 | 配置方式 | 特点 |
+|------|---------|------|
+| **Telegram** | 通过 `@BotFather` 创建 Bot，获取 Token | 国内需代理 |
+| **Discord** | 在 Developer Portal 创建应用，配置 Bot Token | 需开启 Message Content Intent |
+
+**Telegram 配置示例：**
+
+```yaml
+telegram:
+  bot_token: "你的Bot Token"
+  allowed_users: ["你的Telegram用户名"]
+```
+
+**平台支持总览：**
+
+| 平台 | 国内可用 | 配置难度 | 推荐场景 |
+|------|:-------:|:--------:|---------|
+| QQ Bot | ✅ 直连 | ⭐⭐ | 个人/社群聊天 |
+| 飞书 | ✅ 直连 | ⭐⭐ | 企业办公 |
+| 钉钉 | ✅ 直连 | ⭐⭐ | 企业办公 |
+| 微信个人号 | ✅ 直连 | ⭐⭐⭐ | 个人使用 |
+| 企业微信 | ✅ 直连 | ⭐⭐ | 企业办公 |
+| Telegram | ⚠️ 需代理 | ⭐ | 海外用户 |
+| Discord | ⚠️ 需代理 | ⭐ | 海外用户 |
+
+---
+
+## 七、Cron 定时任务
 
 Hermes 内置了强大的 Cron 调度系统，不用写 crontab。
 
-### 6.1 创建定时任务
+### 7.1 创建定时任务
 
 ```bash
 # 每隔 30 分钟执行
@@ -292,7 +455,7 @@ hermes cron create "0 8 * * *" --name "每日播报"
 hermes cron create "0 4 * * 0" --name "周报"
 ```
 
-### 6.2 通过工具创建（推荐）
+### 7.2 通过工具创建（推荐）
 
 在 Hermes 对话中直接说：
 
@@ -300,7 +463,7 @@ hermes cron create "0 4 * * 0" --name "周报"
 
 Hermes 会自动帮你完成。
 
-### 6.3 管理任务
+### 7.3 管理任务
 
 ```bash
 hermes cron list            # 查看所有任务
@@ -311,18 +474,18 @@ hermes cron remove <id>     # 删除
 
 ---
 
-## 七、技能系统（Skills）
+## 八、技能系统（Skills）
 
 这是 Hermes 最独特的功能 —— 它可以**从经验中学习**。
 
-### 7.1 什么是 Skill
+### 8.1 什么是 Skill
 
 Skill 是 Hermes 的"记忆文件"，记录了完成某类任务的最佳实践。比如：
 
 - 写好一个爬虫后 → 保存为 Skill → 下次遇到类似任务直接复用
 - 调试过 Docker 问题后 → 保存为 Skill → 下次不用重新踩坑
 
-### 7.2 常用命令
+### 8.2 常用命令
 
 ```bash
 hermes skills list              # 查看已安装的 Skill
@@ -331,7 +494,7 @@ hermes skills install <id>      # 安装社区 Skill
 /skill <name>                   # 在对话中加载 Skill
 ```
 
-### 7.3 自动进化
+### 8.3 自动进化
 
 Hermes 的 `curator` 功能会定期审查已有 Skill，自动优化和合并。开启后：
 
@@ -343,9 +506,9 @@ hermes config set curator.enabled true
 
 ---
 
-## 八、升级与维护
+## 九、升级与维护
 
-### 8.1 手动升级
+### 9.1 手动升级
 
 ```bash
 # 简单方式（如果已配 SSH）
@@ -361,7 +524,7 @@ pip install -e .
 hermes --version
 ```
 
-### 8.2 自动升级
+### 9.2 自动升级
 
 设置 cron 定时任务自动检查更新：
 
@@ -369,7 +532,7 @@ hermes --version
 每周日凌晨 4 点自动检测并升级
 ```
 
-### 8.3 日常检查
+### 9.3 日常检查
 
 ```bash
 hermes doctor           # 系统健康检查
@@ -379,7 +542,7 @@ hermes config check     # 配置检查
 
 ---
 
-## 九、常用命令速查
+## 十、常用命令速查
 
 | 命令 | 说明 |
 |------|------|
@@ -399,7 +562,7 @@ hermes config check     # 配置检查
 
 ---
 
-## 十、踩坑记录
+## 十一、踩坑记录
 
 来福踩过的坑，你别再踩了。
 
@@ -456,7 +619,7 @@ tail -f ~/.hermes/logs/gateway.log
 
 ---
 
-## 十一、进阶玩法
+## 十二、进阶玩法
 
 ### 🎨 AI 生图自动化
 
